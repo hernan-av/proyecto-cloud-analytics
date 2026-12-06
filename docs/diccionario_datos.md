@@ -1,6 +1,6 @@
 # Diccionario de datos · Cloud Provider Analytics
 
-Inventario, estructura y calidad de las fuentes provistas (`datalake/landing/`), con los tratamientos definidos para el diseño. Los números corresponden a la muestra del caso.
+Inventario, estructura y calidad de las fuentes provistas (`datalake/landing/`), con los tratamientos que aplica el pipeline, y las tablas que produce (Gold y Cassandra, sección 7). Los números corresponden a la muestra del caso.
 
 Convenciones:
 - **Tipo origen → objetivo:** cómo llega el dato y cómo se guarda desde Bronze.
@@ -76,7 +76,7 @@ erDiagram
 |---|---|---|---|
 | `user_id` | string | ID del usuario (`user_` + 8 caracteres) | — |
 | `org_id` | string | Cliente al que pertenece | — |
-| `email` | string | `user_xxx@example.com` (dato personal) | Retención y anonimización según gobierno |
+| `email` | string | `user_xxx@example.com` (dato personal) | No pasa a Silver: se reemplaza por `email_hash` (SHA-256). El original queda solo en Bronze (D23) |
 | `role` | string | admin, developer, devops, data_engineer, ml_engineer, analyst | — |
 | `active` | boolean | Usuario activo (728 de 800) | — |
 | `created_at` | string → date | Creación (04/05/2025 a 11/08/2025) | Ver sección 4 |
@@ -101,11 +101,11 @@ erDiagram
 | `invoice_id` | string | ID de la factura (`inv_` + 8 caracteres) | — |
 | `org_id` | string | Cliente facturado | — |
 | `month` | string → date | Mes facturado, siempre día 1 (06, 07 y 08/2025) | Supuesto: todos cierran a fin de mes calendario |
-| `subtotal` | double | Monto antes de impuestos (−1.671,83 a 2.237,39) | 13 negativos con impuesto positivo (error de signo probable) → marcar |
-| `credits` | double | Descuentos a favor (0 a 79,06) | 137 vacíos → completar con 0 |
+| `subtotal` | double | Monto antes de impuestos (−1.671,83 a 2.237,39) | 13 negativos con impuesto positivo (error de signo probable) → marcar, no se corrige el signo (D13) |
+| `credits` | double | Descuentos a favor (0 a 79,06) | 137 vacíos → completar con 0 y marcar (el original queda en `credits_raw`) |
 | `taxes` | double | 21 % del subtotal (en valor absoluto) | — |
 | `currency` | string | USD (160), ARS (51), EUR (29) | Un cliente puede cambiar de moneda entre meses |
-| `exchange_rate_to_usd` | double | USD por unidad de moneda | En USD varía entre 0,85 y 1,12 → usar 1 y marcar. No está confirmado si los montos están en la moneda indicada o ya en USD (decisión abierta) |
+| `exchange_rate_to_usd` | double | USD por unidad de moneda | En USD varía entre 0,85 y 1,12 → marcar. Supuesto: los montos ya vienen en USD, así que la tasa aplicada es 1 (`fx_applied`) y esta se conserva como dato informado (D14) |
 
 ### 3.5 `support_tickets.csv`
 
@@ -118,7 +118,7 @@ erDiagram
 | `created_at` | string → date | Apertura (09/05/2025 a 31/08/2025) | Ver sección 4 |
 | `resolved_at` | string → date | Resolución (10/05/2025 a 19/09/2025) | 240 vacíos (tickets abiertos, permitido) |
 | `csat` | float → int | Satisfacción con la atención (escala 1 a 5) | 254 vacíos; 40 fuera de escala (0, 6, 7) → marcar y excluir de promedios; 172 tickets abiertos con CSAT → marcar |
-| `sla_breached` | boolean | Plazo incumplido (95 casos) | No se relaciona con el tiempo de resolución y no hay umbrales por gravedad → se usa el dato tal como llega |
+| `sla_breached` | boolean | Plazo incumplido (95 casos) | No se relaciona con el tiempo de resolución y no hay umbrales por gravedad → se usa el dato tal como llega (D21) |
 
 ### 3.6 `marketing_touches.csv`
 
@@ -146,18 +146,18 @@ erDiagram
 | Campo | Tipo | Descripción y valores | Problema → tratamiento |
 |---|---|---|---|
 | `event_id` | string | ID del evento | Sin duplicados en la muestra; igual se deduplica (un archivo puede leerse dos veces) |
-| `timestamp` | string → timestamp UTC | Fecha y hora (03/07/2025 a 31/08/2025, 720 eventos por día) | Corte del día: UTC u hora local (decisión abierta) |
+| `timestamp` | string → timestamp UTC | Fecha y hora (03/07/2025 a 31/08/2025, 720 eventos por día) | El día se corta en UTC (D11). En Bronze se renombra `event_ts` y se agrega `event_date` |
 | `org_id` | string | Cliente | — |
 | `resource_id` | string | Recurso que generó el evento | — |
 | `service` | string | 6 servicios (iguales a `resources`) | — |
 | `region` | string | Región del recurso | — |
 | `metric` | string | requests, cpu_hours, storage_gb_hours | Todos los servicios registran las tres métricas: característica del dataset |
-| `value` | mixto → double | Cantidad medida | 1.309 llegan como texto (todos convertibles) → convertir; 877 vacíos |
+| `value` | mixto → double | Cantidad medida | 1.309 llegan como texto (todos convertibles) → convertir con `try_cast` (si no se puede, queda vacío y va a cuarentena por EV-02); el original queda en `value_raw`; 877 vacíos |
 | `unit` | string | count, hours, gb_hours (siempre coincide con la métrica) | 2.038 con `value` y sin `unit` → completar según la métrica y marcar; 37 sin `value` ni `unit` → cuarentena |
 | `cost_usd_increment` | double | Costo del evento en USD | 216 negativos (mín. −154,46) y picos (máx. 317,43; el 75 % cuesta menos de 6,12) → marcar como anomalía |
 | `schema_version` | int | 1 o 2 | — |
 | `carbon_kg` | double | Carbono generado | Solo existe en v2 → vacío en v1 |
-| `genai_tokens` | long | Tokens de IA | Solo en servicio `genai` y v2 (3.132 eventos) |
+| `genai_tokens` | long | Tokens de IA | Solo en servicio `genai` y v2 (3.132 eventos). En Silver figura 0 en v1, donde no se medía; por eso el mart de GenAI usa solo v2 (D22) |
 
 **Evolución de esquema**
 
@@ -188,29 +188,32 @@ erDiagram
 
 ## 5. Reglas de calidad
 
-Se aplican en Silver. Ninguna borra datos.
+Se aplican en Silver (WM-01, en el control de completitud de Bronze). Ninguna borra datos. En el notebook, cada tabla de Silver indica qué reglas le aplican (secciones 4.1 a 4.10).
 
 | ID | Regla | Si no se cumple |
 |---|---|---|
+| FMT-01 | La fila respeta el esquema (`_corrupt_record` vacío) | Cuarentena |
+| WM-01 | El evento no llegó más atrasado que el watermark (1 día, D16) | Cuarentena (`silver/quarantine/usage_events_late`) |
 | RI-01 | Todo `org_id` existe en `customers_orgs` | Cuarentena |
 | RI-02 | Todo `resource_id` de los eventos existe en `resources` y pertenece al mismo `org_id` | Cuarentena |
 | EV-01 | `event_id` no vacío y único | Cuarentena (duplicados: se conserva uno) |
 | EV-02 | `value` convertible a número | Cuarentena |
 | EV-03 | Si hay `value`, hay `unit` | Completar según la métrica y marcar |
 | EV-04 | El evento tiene `value` o `unit` | Cuarentena |
-| EV-05 | `cost_usd_increment` ≥ −0,01 y sin picos extremos | Marcar como anomalía |
+| EV-05 | `cost_usd_increment` ≥ −0,01 y no mayor a 2 veces el p99 de su servicio y métrica (D17) | Marcar como anomalía |
 | EV-06 | `genai_tokens` solo en `genai` y v2 | Marcar |
 | BI-01 | Subtotal e impuesto con el mismo signo | Marcar |
-| BI-02 | `credits` informado | Completar con 0 |
-| BI-03 | Tasa 1 para facturas en USD | Usar 1 y marcar |
+| BI-02 | `credits` informado | Completar con 0 y marcar |
+| BI-03 | Tasa 1 para facturas en USD | Marcar (la tasa aplicada es 1 para todas, D14) |
 | TK-01 | `resolved_at` ≥ `created_at` | Cuarentena |
 | TK-02 | CSAT entre 1 y 5 | Marcar y excluir de promedios |
-| TK-03 | Ticket abierto sin CSAT | Marcar |
+| TK-03 | Un ticket abierto no tiene CSAT | Marcar |
 | DOM-01 | NPS entre −100 y 100 | Marcar |
 | DOM-02 | Categorías dentro de sus valores documentados | Cuarentena |
+| MK-01 | Una conversión tiene clic | Marcar |
 | TI-01 | Orden de fechas entre tablas (sección 4) | Marcar |
 
-## 6. Supuestos y decisiones abiertas sobre los datos
+## 6. Supuestos y decisiones sobre los datos
 
 **Supuestos**
 - `credits` vacío significa que no hubo crédito.
@@ -218,8 +221,40 @@ Se aplican en Silver. Ninguna borra datos.
 - La fuente de NPS es `nps_surveys`; el `nps_score` de `customers_orgs` es un dato de origen no documentado.
 - En la muestra, todos los clientes cierran la facturación a fin de mes calendario.
 
-**Decisiones abiertas**
-- Moneda de los montos de facturación: moneda indicada o ya en USD.
-- Facturas con subtotal negativo: solo marcar o también corregir el signo.
-- Corte del día de los eventos: UTC u hora de Argentina.
-- Umbrales de SLA por gravedad (no informados en el dataset).
+**Decisiones tomadas** (detalle en [`DECISIONS.md`](../DECISIONS.md))
+- Moneda de los montos de facturación: ya vienen en USD; tasa aplicada 1 (D14).
+- Facturas con subtotal negativo: solo se marcan, no se corrige el signo (D13).
+- Corte del día de los eventos: UTC (D11).
+- Umbrales de SLA por gravedad: no informados; se usa `sla_breached` tal como llega (D21).
+
+---
+
+## 7. Tablas que produce el pipeline
+
+### 7.1 Gold
+
+Todas salen de Silver y se reescriben sin duplicar (overwrite por partición o completo). Cada una tiene `gold_ts` (cuándo se calculó).
+
+| Tabla | Grano | Columnas principales | Consulta |
+|---|---|---|---|
+| `org_daily_usage_by_service` | cliente · día · servicio | `daily_cost_usd`, `requests`, `cpu_hours`, `storage_gb_hours`, `genai_tokens`, `carbon_kg`, `events`, `anomaly_events`, `anomaly_cost_usd` | P1 |
+| `org_top_services_14d` | cliente · posición en el ranking | `service`, `cost_usd_14d`, `requests_14d`, `window_start`, `window_end` | P2 |
+| `tickets_by_org_date` | cliente · día de apertura · gravedad | `tickets`, `open_tickets`, `sla_breached`, `sla_breach_rate` (incumplidos / tickets), `csat_avg` (solo CSAT válidos), `csat_responses` | P3 |
+| `revenue_by_org_month` | cliente · mes facturado | `invoices`, `currency`, `exchange_rate_to_usd` (informada), `fx_applied` (usada), `subtotal_usd`, `credits_usd`, `taxes_usd`, `net_revenue_usd` (sin impuestos), `revenue_usd` (con créditos e impuestos), `flagged_sign`, `flagged_rate` | P4 |
+| `genai_tokens_by_org_date` | cliente · día (solo `genai` v2) | `genai_tokens`, `genai_cost_usd`, `cost_per_1k_tokens`, `requests`, `events`, `anomaly_events` | P5 |
+| `cost_anomaly_mart` | cliente · día · servicio | `daily_cost_usd`, `events`, `anomaly_events`, `negative_events`, `spike_events`, `anomaly_cost_usd`, `max_event_cost_usd`, `anomaly_score` (costo del evento más caro / umbral; más de 1 es pico), `is_anomalous`, `batch_id`, `updated_ts` | Monitoreo |
+
+`cost_anomaly_mart` se escribe en streaming: cada micro-batch agrega las filas que cambiaron, y la versión vigente de cada fila es la de `batch_id` más alto.
+
+### 7.2 Cassandra (keyspace `cloud_analytics`)
+
+| Tabla | Clave primaria | Qué guarda |
+|---|---|---|
+| `org_daily_usage_by_service` | `((org_id), usage_date, service)` | Igual que en Gold |
+| `org_top_services_14d` | `((org_id), rank)` | Igual que en Gold |
+| `tickets_by_org_date` | `((org_id), severity, ticket_date)` | Igual que en Gold |
+| `revenue_by_org_month` | `((org_id), billing_month)` | Igual que en Gold |
+| `genai_tokens_by_org_date` | `((org_id), usage_date)` | Igual que en Gold |
+| `cost_anomaly_mart` | `((usage_date), org_id, service)` | Solo las filas con anomalías |
+
+El CQL completo está en [`cql/serving.cql`](../cql/serving.cql).

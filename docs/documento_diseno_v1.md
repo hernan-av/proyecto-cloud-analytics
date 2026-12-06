@@ -1,5 +1,5 @@
 > [!NOTE]
-> Este documento corresponde a la primera entrega y se mantiene como estaba. Los cambios de la segunda entrega están en el [registro de decisiones](../DECISIONS.md) (D11 cerrada; nuevas D15 a D19) y en el [diagrama de arquitectura v2](diagramas/arquitectura_v2_vertical.png).
+> Este documento corresponde a la primera entrega y se mantiene como estaba. Los cambios posteriores están en el [registro de decisiones](../DECISIONS.md) (segunda entrega: D11 cerrada y D15 a D19; entrega final: D13 y D14 cerradas y D20 a D23), en la [arquitectura final](arquitectura_final.md) y en el [diagrama de arquitectura v3](diagramas/arquitectura_v3_vertical.png).
  
  # Cloud Provider Analytics · Documento de diseño v1
 

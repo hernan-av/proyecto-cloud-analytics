@@ -1,0 +1,24 @@
+{
+  "spark": {
+    "shuffle_partitions": 4,
+    "timezone": "UTC"
+  },
+  "fuente_simulada": {
+    "fecha_carga": "2025-09-01",
+    "minutos_por_archivo": 10,
+    "semilla": 42
+  },
+  "streaming": {
+    "watermark": "1 day",
+    "archivos_por_tanda_bronze": 20,
+    "archivos_por_tanda_silver": 30
+  },
+  "calidad": {
+    "factor_p99": 2
+  },
+  "serving": {
+    "keyspace": "cloud_analytics",
+    "secreto_token": "ASTRA_TOKEN",
+    "top_n": 5
+  }
+}
