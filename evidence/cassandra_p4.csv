@@ -1,0 +1,4 @@
+billing_month,currency,subtotal_usd,credits_usd,taxes_usd,revenue_usd,fx_applied
+2025-08-01,USD,217.58,0.0,45.69,263.27,1.0
+2025-07-01,USD,482.04,0.0,101.23,583.27,1.0
+2025-06-01,EUR,1045.29,0.0,219.51,1264.8,1.0

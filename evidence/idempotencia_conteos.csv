@@ -1,9 +1,32 @@
 ,antes,después,diferencia
 bronze/usage_events,43171,43171,0
 bronze/customers_orgs,80,80,0
+bronze/users,800,800,0
+bronze/resources,400,400,0
 bronze/billing_monthly,240,240,0
+bronze/support_tickets,1000,1000,0
+bronze/marketing_touches,1500,1500,0
+bronze/nps_surveys,92,92,0
 silver/usage_events,43134,43134,0
 silver/quarantine/usage_events,37,37,0
+silver/customers_orgs,80,80,0
+silver/users,800,800,0
+silver/resources,400,400,0
+silver/billing_monthly,240,240,0
+silver/support_tickets,1000,1000,0
+silver/marketing_touches,1500,1500,0
+silver/nps_surveys,92,92,0
 gold/org_daily_usage_by_service,11050,11050,0
+gold/org_top_services_14d,480,480,0
+gold/tickets_by_org_date,984,984,0
+gold/revenue_by_org_month,240,240,0
+gold/genai_tokens_by_org_date,848,848,0
+gold/cost_anomaly_mart (registro),11530,11530,0
 event_id distintos en silver,43134,43134,0
+gold/cost_anomaly_mart (vigente),11050,11050,0
 cassandra/org_daily_usage_by_service,11050,11050,0
+cassandra/org_top_services_14d,480,480,0
+cassandra/tickets_by_org_date,984,984,0
+cassandra/revenue_by_org_month,240,240,0
+cassandra/genai_tokens_by_org_date,848,848,0
+cassandra/cost_anomaly_mart,352,352,0
