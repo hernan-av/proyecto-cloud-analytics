@@ -8,7 +8,7 @@ Pipeline de datos para un proveedor de nube. Recibe los datos de clientes, uso, 
 
 **Estado:** entrega final. El pipeline corre de punta a punta para las ocho fuentes, con el camino batch y el camino streaming: Landing → Bronze → Silver → Gold → Cassandra, con las cinco consultas de la consigna (P1 a P5) y el monitoreo de anomalías de costo en streaming. Lo que queda como mejora está en el [backlog](BACKLOG.md).
 
-**Video de la defensa:** _(link)_ · **Presentación ejecutiva:** _(link)_
+**Presentación ejecutiva:** [`docs/presentacion_ejecutiva.pdf`](docs/presentacion_ejecutiva.pdf) · El video de la defensa se entregó por mail a la cátedra.
 
 ---
 
